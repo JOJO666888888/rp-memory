@@ -93,7 +93,10 @@ export default class RPMemoryPlugin extends GatewayPlugin {
             this.setConfig('contextSummaries', 10);
         }
         if (this.getConfig('stripThinkTags') === undefined) {
-            this.setConfig('stripThinkTags', true);
+            this.setConfig('stripThinkTags', false);
+        }
+        if (this.getConfig('formatThinkTags') === undefined) {
+            this.setConfig('formatThinkTags', true);
         }
         if (this.getConfig('stripSummaryTags') === undefined) {
             this.setConfig('stripSummaryTags', true);
@@ -136,9 +139,13 @@ export default class RPMemoryPlugin extends GatewayPlugin {
             content = content.replace(SUMMARY_RE, '').trim();
         }
 
-        // 第三步：剥离 <think>/<thinking> 标签
-        if (this.getConfig('stripThinkTags') !== false) {
+        // 第三步：处理 <think>/<thinking> 标签
+        if (this.getConfig('stripThinkTags') === true) {
+            // 直接剥离
             content = content.replace(THINK_RE, '').trim();
+        } else if (this.getConfig('formatThinkTags') !== false) {
+            // 格式化为「内心独白」保留在消息中
+            content = this._formatThinkContent(content);
         }
 
         // 处理后为空：返回原文（避免丢消息）
@@ -164,6 +171,39 @@ export default class RPMemoryPlugin extends GatewayPlugin {
             }
         }
         return results;
+    }
+
+    /**
+     * 将 <think>/<thinking> 标签内容格式化为「内心独白」
+     * 替换标签为可读的引用块，保留在消息中转发给用户
+     *
+     * 格式示例：
+     *   💭 内心独白：
+     *   原始 think 内容...
+     *
+     *   正文内容...
+     */
+    _formatThinkContent(content) {
+        // 提取所有 think 块的内容
+        const thinkBlocks = [];
+        let match;
+        const re = new RegExp(THINK_RE);
+        while ((match = re.exec(content)) !== null) {
+            const text = match[0].replace(/<\/?think(?:ing)?>/g, '').trim();
+            if (text) {
+                thinkBlocks.push(text);
+            }
+        }
+
+        if (thinkBlocks.length === 0) return content;
+
+        // 移除所有 think 标签块
+        let cleaned = content.replace(THINK_RE, '').trim();
+
+        // 拼接内心独白块 + 正文
+        const thinkSection = thinkBlocks.map(t => `💭 内心独白：\n${t}`).join('\n\n');
+
+        return thinkSection + (cleaned ? '\n\n' + cleaned : '');
     }
 
     // ==================== 入站监听：上下文注入 ====================
@@ -354,7 +394,8 @@ export default class RPMemoryPlugin extends GatewayPlugin {
             `记忆组: ${groupKey}${isLinked ? ' (已跨平台链接)' : ''}`,
             `摘要总数: ${summaries.length}`,
             `上下文注入: ${inject ? `开启 (最近 ${Math.min(limit, summaries.length)} 条)` : '关闭'}`,
-            `剥离 think 标签: ${this.getConfig('stripThinkTags') !== false ? '是' : '否'}`,
+            `剥离 think 标签: ${this.getConfig('stripThinkTags') === true ? '是' : '否'}`,
+            `格式化内心独白: ${this.getConfig('formatThinkTags') !== false ? '是' : '否'}`,
             `剥离 summary 标签: ${this.getConfig('stripSummaryTags') !== false ? '是' : '否'}`,
         ];
 

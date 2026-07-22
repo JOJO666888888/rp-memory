@@ -17,8 +17,13 @@
         },
         "stripThinkTags": {
             "type": "boolean",
+            "default": false,
+            "description": "是否直接剥离 <think>...</think> 思维链标签（设为 false 时配合 formatThinkTags 使用）"
+        },
+        "formatThinkTags": {
+            "type": "boolean",
             "default": true,
-            "description": "是否剥离 <think>...</think> 思维链标签"
+            "description": "是否将 <think> 内容格式化为「内心独白」转发给用户（stripThinkTags 为 false 时生效）"
         },
         "stripSummaryTags": {
             "type": "boolean",
